@@ -1,0 +1,206 @@
+# Agent Budget
+
+**A capped, expiring, revocable tUSD8 allowance that lets an AI agent buy data per request on the QDay Aevum testnet, without ever holding your money.**
+
+Built for the Aevum Builder Challenge #1.
+
+## The problem
+
+An agent that pays for API calls needs money. Today that means handing it a funded private key. If the key leaks, or the agent is talked into something by a prompt injection, the whole balance can go anywhere.
+
+## What this does
+
+You deposit tUSD8 into the `AgentBudget` contract and name one agent key and one seller. From then on:
+
+- The agent can pay **only that seller**.
+- It can pay **at most the per-request cap** each time.
+- It can spend **at most what you deposited**.
+- It **stops at the expiry** you set.
+- You can **revoke at any time** and the unspent balance returns to you in the same transaction.
+
+Every payment emits an on-chain receipt. The seller's gateway reads that receipt before it serves the data, so no facilitator or off-chain trust is needed between buyer and seller.
+
+The demo seller is a market data gateway that sells one crypto price (VWAP) per request for 0.002 tUSD8.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant O as Owner (web page + wallet)
+    participant C as AgentBudget (Aevum)
+    participant A as Agent (script, own key)
+    participant G as Seller gateway
+    participant D as Blocksize data API
+
+    O->>C: approve + open(agent, seller, deposit, cap, expiry)
+    A->>G: GET /v1/vwap/BTCUSD
+    G-->>A: 402 + requestId, amount
+    A->>C: pay(owner, requestId, amount)
+    C->>G: tUSD8 to seller, Paid event
+    A->>G: GET again with X-Payment-Request: requestId
+    G->>C: paid(seller, requestId)?
+    G->>D: fetch price
+    G-->>A: 200 price + receipt
+    O->>C: revoke(agent), refund of the rest
+```
+
+| Part | File | Role |
+|---|---|---|
+| Contract | [src/AgentBudget.sol](src/AgentBudget.sol) | Escrow, caps, expiry, receipts, revoke |
+| Gateway | [gateway/server.mjs](gateway/server.mjs) | Issues the 402, checks the on-chain receipt, serves the price |
+| Agent | [agent/buy.mjs](agent/buy.mjs) | Pays a 402 from the budget and fetches the data |
+| Web page | [web/index.html](web/index.html) | Open, top up, watch and revoke a budget from a browser wallet |
+
+## Deployed on Aevum testnet
+
+| Item | Value |
+|---|---|
+| Network | QDay Aevum testnet, chain ID 44005, RPC `https://rpc-test.qday.info` |
+| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` |
+| AgentBudget | _added after deployment_ |
+| Live demo | _added after deployment_ |
+
+## Try it locally in two minutes
+
+Needs Node 22 or newer. Foundry is installed by `npm install`; nothing global is required.
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run e2e
+```
+
+`npm run e2e` starts a local chain, deploys a mock token and the contract, opens a budget, lets the agent buy one price, and then checks that a fake payment header gets a 402, that the agent refuses an overpriced request, and that a revoke refunds the owner and stops the agent.
+
+To click through the page against the local chain:
+
+```bash
+npm run dev
+```
+
+Then open `http://localhost:18402` and, in a second terminal:
+
+```bash
+npm run dev:agent
+```
+
+## Run it on Aevum
+
+1. Create `.env` with two throwaway testnet keys. Private keys are written to the file and never printed.
+
+   ```bash
+   npm run keys
+   ```
+
+2. Send a little tQDAY to both printed addresses from [faucet.qday.info](https://faucet.qday.info).
+
+3. Deploy and verify the contract. The address is written into `.env`.
+
+   ```bash
+   npm run deploy
+   ```
+
+4. Start the gateway and open `http://localhost:8402`.
+
+   ```bash
+   npm start
+   ```
+
+5. On the page: connect your wallet (it offers to add the Aevum network), paste the agent address from step 1, and choose "Approve and open budget". Put the same wallet address in `.env` as `OWNER_ADDRESS`.
+
+6. Let the agent buy a price:
+
+   ```bash
+   npm run agent
+   ```
+
+7. Choose "Revoke and refund" on the page, run the agent again, and watch the contract refuse it.
+
+### Settings
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `RPC_URL`, `CHAIN_ID`, `EXPLORER_URL` | all | Network. Defaults point at Aevum. |
+| `TOKEN_ADDRESS`, `TOKEN_SYMBOL`, `TOKEN_DECIMALS` | deploy, gateway | The stablecoin. |
+| `BUDGET_ADDRESS` | gateway, agent | The deployed contract. Written by `npm run deploy`. |
+| `DEPLOYER_PRIVATE_KEY` | deploy | Pays gas for deployment. |
+| `SELLER_ADDRESS` | gateway | Receives payments. |
+| `PRICE_ATOMIC` | gateway | Price per request in atomic units. `2000` is 0.002 tUSD8. |
+| `BLOCKSIZE_API_KEY` | gateway | Optional. Live prices when set, a labelled synthetic sample when not. |
+| `AGENT_PRIVATE_KEY` | agent | The agent's key. Holds gas only. |
+| `OWNER_ADDRESS` | agent | Whose budget the agent spends from. |
+| `AGENT_MAX_PRICE_ATOMIC` | agent | The agent's own price ceiling. |
+
+## Gateway API
+
+Ask for a price:
+
+```bash
+curl -i http://localhost:8402/v1/vwap/BTCUSD
+```
+
+```json
+{
+  "error": "payment_required",
+  "accepts": {
+    "scheme": "agent-budget",
+    "chainId": 44005,
+    "contract": "0x…",
+    "token": "0x…",
+    "seller": "0x…",
+    "amount": "2000",
+    "requestId": "0x…",
+    "expiresInSeconds": 600
+  }
+}
+```
+
+Pay with `AgentBudget.pay(owner, requestId, amount)`, then repeat the request with the header `X-Payment-Request: <requestId>`. The answer contains the price and the receipt. A request id works once.
+
+## Safety model
+
+| Risk | What stops it |
+|---|---|
+| Agent key is stolen | The key holds no tUSD8. The thief can spend only the remaining budget, capped per request, and only with the seller the owner chose. The owner revokes in one transaction. |
+| Prompt injection tells the agent to pay someone else | The seller address is fixed on-chain by the owner. The agent cannot change it. |
+| A seller overcharges | The contract rejects anything above the per-request cap, and the agent refuses anything above its own `AGENT_MAX_PRICE_ATOMIC`. |
+| A seller's 402 points at another contract or chain | The agent pays only the contract and chain in its own configuration. |
+| Runaway loop | Spending ends at the deposit and at the expiry. |
+| Replayed or forged payment proof | The gateway accepts only request ids it issued, checks the receipt on-chain, and serves each id once. |
+| Owner approval scope | The page approves exactly the deposit, not an unlimited allowance. |
+
+Contract tests cover each rule, including a fuzz test that the agent can never move more than the deposit and that funds only ever go to the seller or back to the owner.
+
+## Known limits
+
+- One seller per agent session. A second seller needs a second agent key or a re-scope by the owner.
+- The gateway keeps issued request ids in memory. A restart forgets unredeemed ones.
+- The agent pays its own gas in tQDAY.
+- The contract assumes a plain ERC-20 such as tUSD8, not a fee-on-transfer token.
+- The contract is unaudited and for testnet use.
+
+## Roadmap
+
+- Gas in tUSD8 through QDay's stablecoin paymaster and smart accounts, so the agent key needs no tQDAY.
+- An x402 facilitator scheme for `AgentBudget`, so any x402 seller on QDay can accept budget payments without custom code.
+- ERC-8004 identity for seller and agent, with receipts feeding reputation.
+- Budgets that cover several sellers with a cap for each.
+- Mainnet deployment after QDay's launch, selling live Blocksize market data.
+
+## What existed before the hackathon
+
+Everything in this repository was written during the build window. The gateway fetches prices from the Blocksize Capital market data API, an existing service used here as an outside data source. Without an API key the gateway serves Blocksize's public sample response, which is clearly marked as synthetic.
+
+## Technology
+
+Solidity 0.8.28, Foundry (forge, anvil, cast), Node.js, viem, tUSD8 on QDay Aevum.
+
+## Licence
+
+MIT

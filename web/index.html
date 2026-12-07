@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Budget</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#15181d; --muted:#5d6673; --line:#dfe3e8; --accent:#1f5eff; --danger:#c62828; --ok:#1b7f3b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#181b21; --ink:#eceff3; --muted:#9aa4b2; --line:#2a2f38; --accent:#6f9bff; --danger:#ff6b6b; --ok:#57c97a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  section { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin: 10px 0 4px; }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font: inherit; }
+  .row { display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; margin-top: 14px; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  dl { display:grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+  .badge { display:inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; border:1px solid currentColor; }
+  .ok { color: var(--ok); } .off { color: var(--muted); } .bad { color: var(--danger); }
+  #status { min-height: 1.5em; margin-top: 12px; overflow-wrap: anywhere; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  li:first-child { border-top: 0; }
+  a { color: var(--accent); }
+  code { font-size: .85em; }
+  small { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Agent Budget</h1>
+  <p class="lead">Give an AI agent a capped, expiring allowance of <span class="sym">tUSD8</span> to buy data per request. The agent never holds your money, can pay only one seller, and you can take the rest back at any time.</p>
+
+  <section aria-labelledby="h-who">
+    <h2 id="h-who">1. Who</h2>
+    <label for="owner">Your address (the budget owner)</label>
+    <input id="owner" placeholder="0x… or connect a wallet" autocomplete="off" spellcheck="false">
+    <label for="agent">Agent address (the key your agent signs with)</label>
+    <input id="agent" placeholder="0x…" autocomplete="off" spellcheck="false">
+    <button id="connect" class="secondary">Connect wallet</button>
+    <small id="net"></small>
+  </section>
+
+  <section aria-labelledby="h-session">
+    <h2 id="h-session">2. Current budget <span id="badge" class="badge off">None</span></h2>
+    <dl>
+      <dt>Left to spend</dt><dd id="s-balance">–</dd>
+      <dt>Most per request</dt><dd id="s-cap">–</dd>
+      <dt>Stops working</dt><dd id="s-expiry">–</dd>
+      <dt>Can only pay</dt><dd id="s-seller">–</dd>
+    </dl>
+    <button id="revoke" class="danger" disabled>Revoke and refund</button>
+  </section>
+
+  <section aria-labelledby="h-open">
+    <h2 id="h-open">3. Open or top up</h2>
+    <div class="row">
+      <div><label for="deposit">Deposit (<span class="sym">tUSD8</span>)</label><input id="deposit" inputmode="decimal" value="1"></div>
+      <div><label for="cap">Most per request</label><input id="cap" inputmode="decimal" value="0.005"></div>
+      <div><label for="hours">Valid for (hours)</label><input id="hours" inputmode="numeric" value="24"></div>
+    </div>
+    <button id="open" disabled>Approve and open budget</button>
+    <br><small>Two wallet prompts: one lets the contract take exactly the deposit, one opens the budget. The agent can pay only <code id="seller-short"></code>.</small>
+  </section>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <section aria-labelledby="h-log">
+    <h2 id="h-log">4. Activity</h2>
+    <ul id="log"><li><small>Nothing yet.</small></li></ul>
+    <p><small>Contract <a id="contract-link" target="_blank" rel="noopener"></a></small></p>
+  </section>
+</main>
+
+<script type="module">
+import { createPublicClient, createWalletClient, custom, http, parseAbi, parseEventLogs, parseUnits, formatUnits, isAddress, BaseError, ContractFunctionRevertedError } from 'https://esm.sh/viem@2.21.0';
+import { budgetAbi, erc20Abi } from '/abi.mjs';
+
+const $ = (id) => document.getElementById(id);
+const cfg = await (await fetch('/config')).json();
+const abi = parseAbi(budgetAbi), tokenAbi = parseAbi(erc20Abi);
+const chain = {
+  id: cfg.chainId, name: cfg.chainId === 44005 ? 'QDay Aevum Testnet' : `Chain ${cfg.chainId}`,
+  nativeCurrency: { name: 'tQDAY', symbol: 'tQDAY', decimals: 18 },
+  rpcUrls: { default: { http: [cfg.rpcUrl] } },
+};
+const reader = createPublicClient({ chain, transport: http(cfg.rpcUrl) });
+let wallet = null;
+let busy = false; // a transaction is in flight; keep the buttons off while the poll runs
+
+const fmt = (v) => `${formatUnits(v, cfg.tokenDecimals)} ${cfg.tokenSymbol}`;
+const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const txLink = (h) => `<a href="${cfg.explorer}/tx/${h}" target="_blank" rel="noopener">${short(h)}</a>`;
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const say = (html, cls = '') => { $('status').className = cls; $('status').innerHTML = html; };
+
+document.querySelectorAll('.sym').forEach((e) => (e.textContent = cfg.tokenSymbol));
+$('seller-short').textContent = short(cfg.seller);
+$('contract-link').textContent = cfg.contract;
+$('contract-link').href = `${cfg.explorer}/address/${cfg.contract}`;
+$('net').textContent = ` Network: ${chain.name} (chain ${cfg.chainId})`;
+$('agent').value = localStorage.getItem('agent') ?? '';
+$('owner').value = localStorage.getItem('owner') ?? '';
+
+const REASONS = {
+  Expired: 'This budget has expired or does not exist.',
+  OverCap: 'That is more than the per-request limit.',
+  InsufficientBudget: 'There is not enough left in the budget.',
+  AlreadyPaid: 'That request was already paid.',
+  ZeroAddress: 'An address is missing.',
+  TransferFailed: 'The token transfer failed. Check your balance.',
+};
+function explain(err) { // error text comes from wallets and nodes, so escape it before it reaches innerHTML
+  return esc(reason(err));
+}
+function reason(err) {
+  if (err?.code === 4001 || /rejected|denied/i.test(err?.shortMessage ?? err?.message ?? '')) return 'You cancelled the request in your wallet.';
+  if (err instanceof BaseError) {
+    const revert = err.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (revert?.data?.errorName) return REASONS[revert.data.errorName] ?? revert.data.errorName;
+    return err.shortMessage;
+  }
+  return err?.message ?? String(err);
+}
+
+const owner = () => $('owner').value.trim();
+const agent = () => $('agent').value.trim();
+const ready = () => isAddress(owner()) && isAddress(agent());
+
+async function refresh() {
+  $('open').disabled = busy || !(wallet && ready());
+  if (!ready()) return;
+  localStorage.setItem('agent', agent());
+  localStorage.setItem('owner', owner());
+  try {
+    const [seller, balance, maxPerCall, expiry] = await reader.readContract({ address: cfg.contract, abi, functionName: 'sessions', args: [owner(), agent()] });
+    const now = Math.floor(Date.now() / 1000);
+    const exists = expiry > 0n;
+    const active = exists && Number(expiry) > now;
+    $('badge').textContent = !exists ? 'None' : active ? 'Active' : 'Expired';
+    $('badge').className = `badge ${!exists ? 'off' : active ? 'ok' : 'bad'}`;
+    $('s-balance').textContent = exists ? fmt(balance) : '–';
+    $('s-cap').textContent = exists ? fmt(maxPerCall) : '–';
+    $('s-expiry').textContent = exists ? new Date(Number(expiry) * 1000).toLocaleString() : '–';
+    $('s-seller').textContent = exists ? seller : '–';
+    $('revoke').disabled = busy || !(wallet && exists);
+    await loadLog();
+  } catch (err) {
+    say(`Could not read the budget: ${explain(err)}`, 'bad');
+  }
+}
+
+async function rawLogs() {
+  try { // the node serves only 1,000 blocks of logs, so prefer the explorer's index
+    const res = await fetch(`${cfg.explorer}/api/v2/addresses/${cfg.contract}/logs`);
+    if (!res.ok) throw new Error(String(res.status));
+    // shortcut: newest 50 contract logs only; page through next_page_params if owners need older history
+    return (await res.json()).items.map((i) => ({ address: cfg.contract, topics: i.topics.filter(Boolean), data: i.data, transactionHash: i.transaction_hash, blockNumber: BigInt(i.block_number), logIndex: i.index }));
+  } catch {
+    const latest = await reader.getBlockNumber();
+    return reader.getLogs({ address: cfg.contract, fromBlock: latest > 999n ? latest - 999n : 0n });
+  }
+}
+
+async function loadLog() {
+  const mine = parseEventLogs({ abi, logs: await rawLogs() })
+    .filter((l) => l.args.owner?.toLowerCase() === owner().toLowerCase() && l.args.agent?.toLowerCase() === agent().toLowerCase())
+    .sort((a, b) => Number(b.blockNumber - a.blockNumber) || b.logIndex - a.logIndex);
+  const line = (l) => {
+    if (l.eventName === 'Paid') return `Agent paid <b>${fmt(l.args.amount)}</b> for request <code>${short(l.args.requestId)}</code>`;
+    if (l.eventName === 'SessionOpened') return `Budget set to <b>${fmt(l.args.balance)}</b>, at most ${fmt(l.args.maxPerCall)} per request`;
+    return `Revoked, <b>${fmt(l.args.refunded)}</b> refunded`;
+  };
+  $('log').innerHTML = mine.length
+    ? mine.map((l) => `<li>${line(l)} <small>· block ${l.blockNumber} · ${txLink(l.transactionHash)}</small></li>`).join('')
+    : '<li><small>Nothing yet.</small></li>';
+}
+
+async function connect() {
+  if (!window.ethereum) return say('No wallet found in this browser. Install MetaMask, or paste an owner address above to view a budget.', 'bad');
+  try {
+    const [account] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    const hexId = '0x' + cfg.chainId.toString(16);
+    try {
+      await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexId }] });
+    } catch (err) {
+      if (err.code !== 4902) throw err; // 4902: the wallet does not know this network yet
+      await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [{ chainId: hexId, chainName: chain.name, nativeCurrency: chain.nativeCurrency, rpcUrls: [cfg.rpcUrl], blockExplorerUrls: [cfg.explorer] }] });
+    }
+    wallet = createWalletClient({ account, chain, transport: custom(window.ethereum) });
+    $('owner').value = account;
+    $('connect').textContent = `Connected ${short(account)}`;
+    say('');
+    await refresh();
+  } catch (err) {
+    say(`Could not connect: ${explain(err)}`, 'bad');
+  }
+}
+
+async function tx(label, request) {
+  say(`${label}: confirm in your wallet…`);
+  const hash = await wallet.writeContract(request);
+  say(`${label}: waiting for confirmation… ${txLink(hash)}`);
+  const receipt = await reader.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') throw new Error(`${label} failed on-chain`);
+  return hash;
+}
+
+async function openBudget() {
+  busy = true;
+  $('open').disabled = true;
+  try {
+    const deposit = parseUnits($('deposit').value.trim(), cfg.tokenDecimals);
+    const cap = parseUnits($('cap').value.trim(), cfg.tokenDecimals);
+    const hours = Number($('hours').value);
+    if (!(hours > 0)) throw new Error('Enter how many hours the budget should last.');
+    const expiry = BigInt(Math.floor(Date.now() / 1000 + hours * 3600));
+    const me = wallet.account.address;
+
+    const held = await reader.readContract({ address: cfg.token, abi: tokenAbi, functionName: 'balanceOf', args: [me] });
+    if (held < deposit) throw new Error(`Your wallet holds ${fmt(held)}, which is less than the deposit.`);
+    const allowance = await reader.readContract({ address: cfg.token, abi: tokenAbi, functionName: 'allowance', args: [me, cfg.contract] });
+    if (allowance < deposit) await tx('Step 1 of 2, approve', { address: cfg.token, abi: tokenAbi, functionName: 'approve', args: [cfg.contract, deposit] });
+    const hash = await tx('Step 2 of 2, open budget', { address: cfg.contract, abi, functionName: 'open', args: [agent(), cfg.seller, deposit, cap, expiry] });
+    say(`Budget is open. ${txLink(hash)}`, 'ok');
+  } catch (err) {
+    say(`Could not open the budget: ${explain(err)}`, 'bad');
+  }
+  busy = false;
+  await refresh();
+}
+
+async function revoke() {
+  busy = true;
+  $('revoke').disabled = true;
+  try {
+    const hash = await tx('Revoke', { address: cfg.contract, abi, functionName: 'revoke', args: [agent()] });
+    say(`Revoked. The unspent balance is back in your wallet. ${txLink(hash)}`, 'ok');
+  } catch (err) {
+    say(`Could not revoke: ${explain(err)}`, 'bad');
+  }
+  busy = false;
+  await refresh();
+}
+
+$('connect').addEventListener('click', connect);
+$('open').addEventListener('click', openBudget);
+$('revoke').addEventListener('click', revoke);
+$('owner').addEventListener('change', refresh);
+$('agent').addEventListener('change', refresh);
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+refresh();
+</script>
+</body>
+</html>

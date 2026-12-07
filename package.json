@@ -1,0 +1,30 @@
+{
+  "name": "aevum-agent-budget",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test -vv",
+    "e2e": "bash scripts/e2e.sh",
+    "start": "node --env-file-if-exists=.env gateway/server.mjs",
+    "agent": "node --env-file-if-exists=.env agent/buy.mjs",
+    "keys": "node scripts/keys.mjs",
+    "deploy": "bash scripts/deploy.sh",
+    "dev": "bash scripts/e2e.sh serve",
+    "dev:agent": "bash scripts/dev-agent.sh"
+  },
+  "dependencies": {
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "1.7.1",
+    "@foundry-rs/cast": "1.7.1",
+    "@foundry-rs/forge": "1.7.1",
+    "forge-std": "github:foundry-rs/forge-std#v1.10.0"
+  }
+}
