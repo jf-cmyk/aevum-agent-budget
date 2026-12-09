@@ -4,6 +4,8 @@
 
 Built for the Aevum Builder Challenge #1.
 
+**Live demo:** [gateway-production-c31e7add.up.railway.app](https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E) opens the demo budget read-only: its state and every payment, read from the contract. The same address serves the 402 gateway. The demo service runs until 15 December 2026.
+
 ## The problem
 
 An agent that pays for API calls needs money. Today that means handing it a funded private key. If the key leaks, or the agent is talked into something by a prompt injection, the whole balance can go anywhere.
@@ -19,6 +21,19 @@ You deposit tUSD8 into the `AgentBudget` contract and name one agent key and one
 - You can **revoke at any time** and the unspent balance returns to you in the same transaction.
 
 Every payment emits an on-chain receipt. The seller's gateway reads that receipt before it serves the data, so no facilitator or off-chain trust is needed between buyer and seller.
+
+### Why not a funded key or a plain token approval
+
+| | Funded key | Token approval | Agent Budget |
+|---|---|---|---|
+| Loss limited to a set amount | No | Yes | Yes |
+| Only one named seller can be paid | No | No | Yes |
+| Cap on every single request | No | No | Yes |
+| Expires on its own | No | No | Yes |
+| Receipt per request that the seller can verify | No | No | Yes |
+| Owner can stop it at any time | Only by emptying the wallet | Yes | Yes, with a refund in the same transaction |
+
+A token approval limits the total, but the agent can still send it anywhere, all at once, with no end date. Agent Budget fixes the seller, caps each request, expires, and leaves a receipt per request that the seller checks before serving.
 
 The demo seller is a market data gateway that sells one crypto price (VWAP) per request for 0.002 tUSD8.
 
