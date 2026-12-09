@@ -43,16 +43,16 @@ Solidity, Foundry, QDay Aevum testnet, tUSD8, Node.js, viem.
 - GitHub: https://github.com/jf-cmyk/aevum-agent-budget
 - Contract on the Aevum explorer (source verified): https://explorer-test.qday.info/address/0x3C64BEb096DE184E72130a4bFc0ddb9302A64337
 - Example payment transaction: https://explorer-test.qday.info/tx/0x8d9dff9108980d357c71b353a1af6588fc507fb3f6cea07a86b45ab362124359
-- Live demo (page and 402 gateway, runs until 15 Dec 2026): https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E
+- Live demo (page and 402 gateway with live Blocksize prices, runs until 15 Dec 2026): https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E
 - Demo video: TODO
-- Transactions shown in the demo video (run of 9 Dec 2026, owner steps clicked on the live page): [open budget](https://explorer-test.qday.info/tx/0x3a872fd5625207cc96f25e9b61ddcdef64a08df108af2fab9891c025a7d72240), [agent payment](https://explorer-test.qday.info/tx/0x22249271a46ad2c8eadc489dcf75b7cd3e5ab2c762a39bdc490eba9d2b411e79), [revoke and refund](https://explorer-test.qday.info/tx/0x5ed04cf7eb79f8b951c6f471a9d060f22527c940938f0fb3427b54fd81ed4e26)
+- Transactions shown in the demo video (run of 9 Dec 2026, owner steps clicked on the live page, live price bought from the live gateway): [open budget](https://explorer-test.qday.info/tx/0xbb4ee43be7e669b6a76ddf5d320ad12e99c82242ca1246894c523ba038435937), [agent payment](https://explorer-test.qday.info/tx/0x106e34bcf9c138baa2bc2961fe5fce7cbaecddaff3444d65cd27ea6909a90300), [revoke and refund](https://explorer-test.qday.info/tx/0x78bbd4155b10f383510294d661f71329d1145375c9ae0ad475760c1d033964b7)
 
-## Demo video contents (3 min 45 s, subtitles, no voice)
+## Demo video contents (3 min 43 s, subtitles, no voice)
 
 1. The problem, the idea, and a comparison with a funded key and a plain token approval.
 2. How a purchase works: HTTP 402, paid through the budget contract.
 3. Live page: the owner connects, approves exactly 1 tUSD8 and opens a budget with a 0.005 cap for 24 hours. In the recording the wallet is a test signer standing in for a browser wallet; the page is the deployed one. The open transaction on the explorer.
-4. Terminal: the agent buys a BTCUSD price from the live gateway: the 402, the payment, the data with its receipt. The pay transaction on the explorer, then the page with the balance at 0.998 and the payment in the activity list.
+4. Terminal: the agent buys a live BTCUSD price from the live gateway: the 402, the payment, the data with its receipt. The pay transaction on the explorer, then the page with the balance at 0.998 and the payment in the activity list.
 5. Terminal: the agent refuses a price above its own limit.
 6. Live page: the owner revokes with one click. The refund on the explorer.
 7. Terminal: the agent tries again and the contract refuses the payment.
