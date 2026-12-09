@@ -25,4 +25,4 @@ try {
 console.log(`Created .env (readable only by you).
 Deployer and seller address: ${deployer}
 Agent address:               ${agent}
-Send each a little tQDAY from https://faucet.qday.info before deploying.`);
+Claim test tokens for the deployer address (Discord: /faucet with that address), then run: npm run fund`);

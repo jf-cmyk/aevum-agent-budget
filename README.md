@@ -99,13 +99,19 @@ npm run dev:agent
    npm run keys
    ```
 
-2. Send a little tQDAY to both printed addresses from [faucet.qday.info](https://faucet.qday.info).
+2. Claim test tokens for the **deployer** address. In the QDay Discord, `/faucet` with that address gives 1 tQDAY and 5 tUSD8, once per account. The web faucet at [faucet.qday.info](https://faucet.qday.info) also works, but only for addresses that hold a small balance on Ethereum mainnet.
 
-3. Deploy and verify the contract. The address is written into `.env`.
+3. Pass gas on to the agent, then deploy. The contract address is written into `.env`.
+
+   ```bash
+   npm run fund
+   ```
 
    ```bash
    npm run deploy
    ```
+
+   To fund the wallet you will open the budget from, copy its address to the clipboard and run `npm run fund:owner`. It sends 0.3 tQDAY and 4 tUSD8 and saves the address as `OWNER_ADDRESS`.
 
 4. Start the gateway and open `http://localhost:8402`.
 
@@ -113,7 +119,7 @@ npm run dev:agent
    npm start
    ```
 
-5. On the page: connect your wallet (it offers to add the Aevum network), paste the agent address from step 1, and choose "Approve and open budget". Put the same wallet address in `.env` as `OWNER_ADDRESS`.
+5. On the page: connect your wallet (it offers to add the Aevum network), paste the agent address from step 1, and choose "Approve and open budget".
 
 6. Let the agent buy a price:
 

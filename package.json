@@ -16,7 +16,9 @@
     "keys": "node scripts/keys.mjs",
     "deploy": "bash scripts/deploy.sh",
     "dev": "bash scripts/e2e.sh serve",
-    "dev:agent": "bash scripts/dev-agent.sh"
+    "dev:agent": "bash scripts/dev-agent.sh",
+    "fund": "bash scripts/fund.sh",
+    "fund:owner": "bash scripts/fund.sh owner"
   },
   "dependencies": {
     "viem": "^2.21.0"
