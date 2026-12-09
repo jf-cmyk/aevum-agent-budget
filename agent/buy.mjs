@@ -44,7 +44,7 @@ if (amount > maxPrice) {
 console.log(`402 received: ${amount} atomic units for ${symbol}, request ${accepts.requestId}`);
 let hash;
 try {
-  hash = await wallet.writeContract({ address: contract, abi, functionName: 'pay', args: [owner, accepts.requestId, amount] });
+  hash = await wallet.writeContract({ address: contract, abi, functionName: 'pay', args: [owner, accepts.requestId, amount], type: 'legacy' }); // Aevum scripts use type-0 transactions
 } catch (err) {
   console.error(`Payment refused by the budget contract: ${err.shortMessage ?? err.message}`);
   process.exit(1);

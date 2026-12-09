@@ -11,7 +11,7 @@ if [ -n "${BUDGET_ADDRESS:-}" ]; then
 fi
 
 OUT=$(npx forge create src/AgentBudget.sol:AgentBudget --rpc-url "$RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY" \
-  --broadcast --constructor-args "$TOKEN_ADDRESS")
+  --broadcast --legacy --constructor-args "$TOKEN_ADDRESS")
 ADDR=$(echo "$OUT" | awk '/Deployed to:/{print $3}')
 TX=$(echo "$OUT" | awk '/Transaction hash:/{print $3}')
 [ -n "$ADDR" ] || { echo "$OUT"; echo "Deployment failed."; exit 1; }
@@ -25,5 +25,5 @@ if [ -n "${EXPLORER_URL:-}" ]; then
   npx forge verify-contract "$ADDR" src/AgentBudget.sol:AgentBudget --rpc-url "$RPC_URL" \
     --verifier blockscout --verifier-url "$EXPLORER_URL/api/" \
     --constructor-args "$(npx cast abi-encode 'constructor(address)' "$TOKEN_ADDRESS")" --watch \
-    || echo "Source verification did not complete. The contract is deployed; rerun the verify step later."
+    || echo "Source verification did not complete (the Aevum explorer's verifier has been down). The contract is deployed; link the exact commit in the README instead."
 fi
