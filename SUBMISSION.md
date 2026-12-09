@@ -44,7 +44,7 @@ Solidity, Foundry, QDay Aevum testnet, tUSD8, Node.js, viem.
 - Contract on the Aevum explorer (source verified): https://explorer-test.qday.info/address/0x3C64BEb096DE184E72130a4bFc0ddb9302A64337
 - Example payment transaction: https://explorer-test.qday.info/tx/0x8d9dff9108980d357c71b353a1af6588fc507fb3f6cea07a86b45ab362124359
 - Live demo (page and 402 gateway with live Blocksize prices, runs until 15 Dec 2026): https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E
-- Demo video: TODO
+- Demo video (direct .mp4, kept on the `media` branch): https://raw.githubusercontent.com/jf-cmyk/aevum-agent-budget/media/agent-budget-demo.mp4
 - Transactions shown in the demo video (run of 9 Dec 2026, owner steps clicked on the live page, live price bought from the live gateway): [open budget](https://explorer-test.qday.info/tx/0xbb4ee43be7e669b6a76ddf5d320ad12e99c82242ca1246894c523ba038435937), [agent payment](https://explorer-test.qday.info/tx/0x106e34bcf9c138baa2bc2961fe5fce7cbaecddaff3444d65cd27ea6909a90300), [revoke and refund](https://explorer-test.qday.info/tx/0x78bbd4155b10f383510294d661f71329d1145375c9ae0ad475760c1d033964b7)
 
 ## Demo video contents (3 min 43 s, subtitles, no voice)
