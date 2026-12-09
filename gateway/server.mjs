@@ -59,10 +59,12 @@ async function fetchPrice(symbol) {
       headers: { 'content-type': 'application/json', 'x-api-key': env.BLOCKSIZE_API_KEY },
       body: JSON.stringify({ jsonrpc: '2.0', id: '1', method: 'vwap_latest', params: { ticker: symbol } }),
       signal: AbortSignal.timeout(10_000),
-    });
-    const body = await res.json();
-    if (!res.ok || body.error) throw new Error(`upstream ${res.status}`);
-    return { live_data: true, source: 'blocksize', symbol, ...(body.result?.vwap ?? body.result) };
+    }).catch((err) => new Response('{}', { status: 599, statusText: err.message }));
+    const body = await res.json().catch(() => ({}));
+    const row = [body.result?.vwap ?? body.result].flat()[0];
+    if (res.ok && !body.error && row) return { live_data: true, source: 'blocksize', symbol, ...row };
+    // The buyer has already paid: a labelled sample beats an error. The log says why.
+    console.error('live price failed, serving the sample', res.status, body.error?.message ?? '');
   }
   // No key configured: serve Blocksize's public sample so anyone can run the flow. Values are synthetic.
   const res = await fetch(
