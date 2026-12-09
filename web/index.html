@@ -108,8 +108,9 @@ $('seller-short').textContent = short(cfg.seller);
 $('contract-link').textContent = cfg.contract;
 $('contract-link').href = `${cfg.explorer}/address/${cfg.contract}`;
 $('net').textContent = ` Network: ${chain.name} (chain ${cfg.chainId})`;
-$('agent').value = localStorage.getItem('agent') ?? '';
-$('owner').value = localStorage.getItem('owner') ?? '';
+const linked = new URLSearchParams(location.search); // ?owner=0x…&agent=0x… opens a shared budget view
+$('agent').value = linked.get('agent') ?? localStorage.getItem('agent') ?? '';
+$('owner').value = linked.get('owner') ?? localStorage.getItem('owner') ?? '';
 
 const REASONS = {
   Expired: 'This budget has expired or does not exist.',
