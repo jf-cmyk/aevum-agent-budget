@@ -46,7 +46,14 @@ let hash;
 try {
   hash = await wallet.writeContract({ address: contract, abi, functionName: 'pay', args: [owner, accepts.requestId, amount], type: 'legacy' }); // Aevum scripts use type-0 transactions
 } catch (err) {
-  console.error(`Payment refused by the budget contract: ${err.shortMessage ?? err.message}`);
+  const reasons = {
+    Expired: 'the budget was revoked, has expired, or was never opened',
+    OverCap: 'the price is above the per-request cap the owner set',
+    InsufficientBudget: 'not enough is left in the budget',
+    AlreadyPaid: 'this request was already paid',
+  };
+  const name = err.walk?.((e) => e.data?.errorName)?.data?.errorName;
+  console.error(`Payment refused by the budget contract: ${reasons[name] ?? err.shortMessage ?? err.message}`);
   process.exit(1);
 }
 const receipt = await reader.waitForTransactionReceipt({ hash });

@@ -57,9 +57,22 @@ sequenceDiagram
 |---|---|
 | Network | QDay Aevum testnet, chain ID 44005, RPC `https://rpc-test.qday.info` |
 | tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` |
-| AgentBudget | _added after deployment_ |
-| Source commit deployed | _added after deployment_ |
-| Live demo | _added after deployment_ |
+| AgentBudget | [`0x3C64BEb096DE184E72130a4bFc0ddb9302A64337`](https://explorer-test.qday.info/address/0x3C64BEb096DE184E72130a4bFc0ddb9302A64337), source verified on the explorer |
+| Source commit deployed | [`10ebe24`](https://github.com/jf-cmyk/aevum-agent-budget/tree/10ebe24) |
+| Seller | `0xa3850Ee50433c33ac18F0F4f55A0e869955B0a24` |
+| Owner / agent used below | `0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15` / `0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E` |
+
+One full run on Aevum, 9 December 2026:
+
+| Step | Transaction |
+|---|---|
+| Deploy | [`0x43fbe2c2…`](https://explorer-test.qday.info/tx/0x43fbe2c24932f8ef30c874e23860d209a6c52b44137b3d7c710e41ec5c81f999) |
+| Owner approves exactly 1 tUSD8 | [`0xa8febf26…`](https://explorer-test.qday.info/tx/0xa8febf261ed70d21e1f5119e00ac3aa6c4a56fc93efa47c0469ab0c0f24fa01b) |
+| Owner opens the budget (1 tUSD8, 0.005 per request, 24 hours) | [`0x98a51031…`](https://explorer-test.qday.info/tx/0x98a5103127b302d82fc6126e0eab28ed508af9b58ef1730b0aaf86a94acab173) |
+| Agent pays 0.002 tUSD8 for a BTCUSD price | [`0x8d9dff91…`](https://explorer-test.qday.info/tx/0x8d9dff9108980d357c71b353a1af6588fc507fb3f6cea07a86b45ab362124359) |
+| Owner revokes, 0.998 tUSD8 refunded | [`0x03c931c3…`](https://explorer-test.qday.info/tx/0x03c931c3c1c7506a006060e320e6d5fa14a03069ca6d53c077337d6ae18e534d) |
+
+After the revoke the agent's next payment was refused by the contract, and the contract held 0 tUSD8.
 
 ## Try it locally in two minutes
 

@@ -38,9 +38,10 @@ Solidity, Foundry, QDay Aevum testnet, tUSD8, Node.js, viem.
 
 ## Links
 
-- GitHub: TODO
+- GitHub: https://github.com/jf-cmyk/aevum-agent-budget
+- Contract on the Aevum explorer (source verified): https://explorer-test.qday.info/address/0x3C64BEb096DE184E72130a4bFc0ddb9302A64337
+- Example payment transaction: https://explorer-test.qday.info/tx/0x8d9dff9108980d357c71b353a1af6588fc507fb3f6cea07a86b45ab362124359
 - Live demo: TODO
-- Contract on the Aevum explorer: TODO
 - Demo video: TODO
 
 ## Demo video outline (3 to 5 minutes)
