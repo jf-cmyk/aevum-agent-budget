@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ENV_FILE=${ENV_FILE:-.env}
+[ -f "$ENV_FILE" ] || { echo "No $ENV_FILE yet. Run 'npm run keys' first, fund the two addresses it prints, then deploy."; exit 1; }
 set -a; . "$ENV_FILE"; set +a
 : "${RPC_URL:?set RPC_URL in $ENV_FILE}" "${TOKEN_ADDRESS:?set TOKEN_ADDRESS in $ENV_FILE}" "${DEPLOYER_PRIVATE_KEY:?run npm run keys first}"
 if [ -n "${BUDGET_ADDRESS:-}" ]; then
