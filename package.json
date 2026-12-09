@@ -18,7 +18,10 @@
     "dev": "bash scripts/e2e.sh serve",
     "dev:agent": "bash scripts/dev-agent.sh",
     "fund": "bash scripts/fund.sh",
-    "fund:owner": "bash scripts/fund.sh owner"
+    "fund:owner": "bash scripts/fund.sh owner",
+    "owner:status": "node --env-file-if-exists=.env scripts/owner.mjs status",
+    "owner:open": "node --env-file-if-exists=.env scripts/owner.mjs open",
+    "owner:revoke": "node --env-file-if-exists=.env scripts/owner.mjs revoke"
   },
   "dependencies": {
     "viem": "^2.21.0"

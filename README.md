@@ -93,7 +93,7 @@ npm run dev:agent
 
 ## Run it on Aevum
 
-1. Create `.env` with two throwaway testnet keys. Private keys are written to the file and never printed.
+1. Create `.env` with three throwaway testnet keys: deployer, agent and owner. Private keys are written to the file and never printed.
 
    ```bash
    npm run keys
@@ -101,7 +101,7 @@ npm run dev:agent
 
 2. Claim test tokens for the **deployer** address. In the QDay Discord, `/faucet` with that address gives 1 tQDAY and 5 tUSD8, once per account. The web faucet at [faucet.qday.info](https://faucet.qday.info) also works, but only for addresses that hold a small balance on Ethereum mainnet.
 
-3. Pass gas on to the agent, then deploy. The contract address is written into `.env`.
+3. Pass gas on to the agent and gas plus 4 tUSD8 to the owner, then deploy. The contract address is written into `.env`.
 
    ```bash
    npm run fund
@@ -111,7 +111,7 @@ npm run dev:agent
    npm run deploy
    ```
 
-   To fund the wallet you will open the budget from, copy its address to the clipboard and run `npm run fund:owner`. It sends 0.3 tQDAY and 4 tUSD8 and saves the address as `OWNER_ADDRESS`.
+   To use a browser wallet as the owner instead of the generated key, copy its address to the clipboard and run `npm run fund:owner`. It saves the address as `OWNER_ADDRESS` and funds it.
 
 4. Start the gateway and open `http://localhost:8402`.
 
@@ -119,7 +119,13 @@ npm run dev:agent
    npm start
    ```
 
-5. On the page: connect your wallet (it offers to add the Aevum network), paste the agent address from step 1, and choose "Approve and open budget".
+5. Open a budget of 1 tUSD8, at most 0.005 per request, valid for 24 hours. From a terminal:
+
+   ```bash
+   npm run owner:open
+   ```
+
+   Or on the page: connect your wallet (it offers to add the Aevum network), paste the agent address from step 1, and choose "Approve and open budget". Without a wallet, the page still shows any budget and its activity when you paste the owner and agent addresses.
 
 6. Let the agent buy a price:
 
@@ -127,7 +133,7 @@ npm run dev:agent
    npm run agent
    ```
 
-7. Choose "Revoke and refund" on the page, run the agent again, and watch the contract refuse it.
+7. Revoke with `npm run owner:revoke` (or "Revoke and refund" on the page), run the agent again, and watch the contract refuse it. `npm run owner:status` shows the budget at any time.
 
 ### Settings
 
@@ -142,6 +148,7 @@ npm run dev:agent
 | `BLOCKSIZE_API_KEY` | gateway | Optional. Live prices when set, a labelled synthetic sample when not. |
 | `AGENT_PRIVATE_KEY` | agent | The agent's key. Holds gas only. |
 | `OWNER_ADDRESS` | agent | Whose budget the agent spends from. |
+| `OWNER_PRIVATE_KEY` | owner commands | Optional. Opens and revokes the budget from a terminal instead of a browser wallet. |
 | `AGENT_MAX_PRICE_ATOMIC` | agent | The agent's own price ceiling. |
 
 ## Gateway API

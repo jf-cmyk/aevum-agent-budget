@@ -33,11 +33,12 @@ BUDGET=$(deploy src/AgentBudget.sol:AgentBudget --constructor-args "$TOKEN")
 echo "token $TOKEN, budget $BUDGET"
 
 send "$TOKEN" "mint(address,uint256)" $OWNER 1000000
-send "$TOKEN" "approve(address,uint256)" "$BUDGET" 1000000
-send "$BUDGET" "open(address,address,uint128,uint128,uint64)" $AGENT $SELLER 1000000 5000 $(($(date +%s) + 3600))
 
 export RPC_URL=$RPC CHAIN_ID=31337 BUDGET_ADDRESS=$BUDGET TOKEN_ADDRESS=$TOKEN SELLER_ADDRESS=$SELLER
-export OWNER_ADDRESS=$OWNER AGENT_PRIVATE_KEY=$K_AGENT GATEWAY_URL=http://127.0.0.1:$PORT EXPLORER_URL=http://explorer.invalid
+export OWNER_ADDRESS=$OWNER OWNER_PRIVATE_KEY=$K_OWNER AGENT_PRIVATE_KEY=$K_AGENT
+export GATEWAY_URL=http://127.0.0.1:$PORT EXPLORER_URL=http://explorer.invalid
+node scripts/owner.mjs open 1 0.005 1 | grep -q "left to spend:    1 " || fail "owner could not open the budget"
+node scripts/owner.mjs open 5 >/dev/null 2>&1 && fail "owner opened a budget larger than the wallet balance"
 PORT=$PORT node gateway/server.mjs &
 GW=$!
 wait_for curl -sf "$GATEWAY_URL/healthz"
@@ -62,7 +63,7 @@ AGENT_MAX_PRICE_ATOMIC=1000 node agent/buy.mjs BTCUSD >/dev/null 2>&1 && fail "a
 [ "$(bal $SELLER)" = 2000 ] || fail "seller balance moved after a refused purchase"
 
 echo "--- 4. owner revokes: refund arrives and the agent is stopped"
-send "$BUDGET" "revoke(address)" $AGENT
+node scripts/owner.mjs revoke | grep -q "budget for agent .*: none" || fail "revoke did not clear the budget"
 [ "$(bal $OWNER)" = 998000 ] || fail "owner should have 998000 back, has $(bal $OWNER)"
 node agent/buy.mjs BTCUSD >/dev/null 2>&1 && fail "agent paid after revoke"
 [ "$(bal $SELLER)" = 2000 ] || fail "seller was paid after revoke"
