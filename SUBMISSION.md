@@ -47,12 +47,13 @@ Solidity, Foundry, QDay Aevum testnet, tUSD8, Node.js, viem.
 - Demo video: TODO
 - Transactions shown in the demo video (run of 9 Dec 2026, owner steps clicked on the live page): [open budget](https://explorer-test.qday.info/tx/0x3a872fd5625207cc96f25e9b61ddcdef64a08df108af2fab9891c025a7d72240), [agent payment](https://explorer-test.qday.info/tx/0x22249271a46ad2c8eadc489dcf75b7cd3e5ab2c762a39bdc490eba9d2b411e79), [revoke and refund](https://explorer-test.qday.info/tx/0x5ed04cf7eb79f8b951c6f471a9d060f22527c940938f0fb3427b54fd81ed4e26)
 
-## Demo video outline (3 to 5 minutes)
+## Demo video contents (3 min 45 s, subtitles, no voice)
 
-1. The problem in two sentences: agents with funded keys.
-2. Terminal: `npm run owner:open` opens a budget of 1 tUSD8 with a 0.005 cap for 24 hours. Open both transaction links on the explorer. Show the page with the owner and agent addresses pasted in: the budget is Active.
-3. Terminal: `npm run agent`. Show the 402, the payment transaction link, and the price that comes back.
-4. The page: the balance dropped by 0.002 and the payment is in the activity list.
-5. Terminal: run the agent with `AGENT_MAX_PRICE_ATOMIC=1000` and show it refusing the price.
-6. Terminal: `npm run owner:revoke`. Open the refund transaction, show the page now says None, then run the agent again and show the contract refusing it.
-7. Close with the safety table from the README and the roadmap line about QDay's paymaster and x402 facilitator.
+1. The problem, the idea, and a comparison with a funded key and a plain token approval.
+2. How a purchase works: HTTP 402, paid through the budget contract.
+3. Live page: the owner connects, approves exactly 1 tUSD8 and opens a budget with a 0.005 cap for 24 hours. In the recording the wallet is a test signer standing in for a browser wallet; the page is the deployed one. The open transaction on the explorer.
+4. Terminal: the agent buys a BTCUSD price from the live gateway: the 402, the payment, the data with its receipt. The pay transaction on the explorer, then the page with the balance at 0.998 and the payment in the activity list.
+5. Terminal: the agent refuses a price above its own limit.
+6. Live page: the owner revokes with one click. The refund on the explorer.
+7. Terminal: the agent tries again and the contract refuses the payment.
+8. The contract: 97 lines, verified, 12 tests. What existed before the challenge and what was built for it. Live demo and repository links.
