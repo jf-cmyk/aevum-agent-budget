@@ -47,9 +47,9 @@ Solidity, Foundry, QDay Aevum testnet, tUSD8, Node.js, viem.
 ## Demo video outline (3 to 5 minutes)
 
 1. The problem in two sentences: agents with funded keys.
-2. The page: connect wallet, open a budget of 1 tUSD8 with a 0.005 cap for 24 hours. Show both transactions on the explorer.
+2. Terminal: `npm run owner:open` opens a budget of 1 tUSD8 with a 0.005 cap for 24 hours. Open both transaction links on the explorer. Show the page with the owner and agent addresses pasted in: the budget is Active.
 3. Terminal: `npm run agent`. Show the 402, the payment transaction link, and the price that comes back.
 4. The page: the balance dropped by 0.002 and the payment is in the activity list.
 5. Terminal: run the agent with `AGENT_MAX_PRICE_ATOMIC=1000` and show it refusing the price.
-6. The page: revoke. Show the refund transaction. Run the agent again and show the contract refusing it.
+6. Terminal: `npm run owner:revoke`. Open the refund transaction, show the page now says None, then run the agent again and show the contract refusing it.
 7. Close with the safety table from the README and the roadmap line about QDay's paymaster and x402 facilitator.
