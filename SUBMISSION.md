@@ -43,6 +43,7 @@ Solidity, Foundry, QDay Aevum testnet, tUSD8, Node.js, viem.
 - Example payment transaction: https://explorer-test.qday.info/tx/0x8d9dff9108980d357c71b353a1af6588fc507fb3f6cea07a86b45ab362124359
 - Live demo: TODO
 - Demo video: TODO
+- Transactions shown in the demo video (run of 9 Dec 2026): [open budget](https://explorer-test.qday.info/tx/0x4e8ce3ad8b441611b6d600f910534465a1e4e9eedc90682e2f4de60fd0b6fa54), [agent payment](https://explorer-test.qday.info/tx/0x8be4911b09af771826dcd7e02178cbb01aa41e08241f102bc6488606efd88055), [revoke and refund](https://explorer-test.qday.info/tx/0x00aaefc470fc1da081c8c553dfbe098e1d848b69ff87c91afef5f07dae1800e4)
 
 ## Demo video outline (3 to 5 minutes)
 
