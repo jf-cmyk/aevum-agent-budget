@@ -15,8 +15,8 @@ Built for the Aevum Builder Challenge #1.
 | 1. User experience and presentation | The [live page](https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E) shows a budget and its payments without a wallet. With a wallet it opens, tops up and revokes a budget, and reports errors in plain language. |
 | 2. Demo | [Demo video](https://raw.githubusercontent.com/jf-cmyk/aevum-agent-budget/media/agent-budget-demo.mp4) (3 min 43 s, subtitles): open, pay, an overpriced request refused, revoke, refund, and the refused payment afterwards. Every transaction is linked under [Deployed on Aevum testnet](#deployed-on-aevum-testnet). `npm run e2e` replays the flow and its edge cases locally. |
 | 3. Documentation | This README: [sequence diagram](#how-it-works), [addresses](#deployed-on-aevum-testnet), [step-by-step setup](#run-it-on-aevum), [settings](#settings), [API example](#gateway-api), [known limits](#known-limits) and [roadmap](#roadmap). |
-| 4. Innovation | The seller checks the on-chain receipt itself before serving, so buyer and seller need no facilitator and no shared off-chain service. The product sold is live commercial market data. |
-| 5. Technical quality and platform integration | A 97-line contract, source verified on the explorer, with 12 Foundry tests including a fuzz test. The agent key is scoped by the contract to one seller, a per-request cap, a total and an expiry. Smart accounts, the stablecoin paymaster and ERC-8004 identity are on the [roadmap](#roadmap), not in this build. |
+| 4. Innovation | The seller checks the on-chain receipt itself before serving, so buyer and seller need no facilitator and no shared off-chain service. The product sold is live commercial market data, and an assistant can buy it through a one-tool [MCP server](#use-it-from-an-ai-assistant-mcp). |
+| 5. Technical quality and platform integration | A 97-line contract, source verified on the explorer, with 12 Foundry tests including a fuzz test, and an end-to-end check that covers the script, the MCP tool and the refusals. The agent key is scoped by the contract to one seller, a per-request cap, a total and an expiry. Smart accounts, the stablecoin paymaster and ERC-8004 identity are on the [roadmap](#roadmap), not in this build. |
 | 6. Real-world utility | An existing data provider selling per request to agents. See [Roadmap](#roadmap) for the path to mainnet. |
 | 7. Safety, trust and controls | [Safety model](#safety-model): fixed seller, per-request cap, total cap, expiry, one-transaction revoke with refund, and an approval for exactly the deposit. |
 
@@ -79,6 +79,7 @@ sequenceDiagram
 | Gateway | [gateway/server.mjs](gateway/server.mjs) | Issues the 402, checks the on-chain receipt, serves the price |
 | Agent | [agent/buy.mjs](agent/buy.mjs) | Pays a 402 from the budget and fetches the data |
 | Web page | [web/index.html](web/index.html) | Open, top up, watch and revoke a budget from a browser wallet |
+| MCP tool | [mcp/server.mjs](mcp/server.mjs) | Lets an AI assistant such as Claude buy a price from the budget, with one tool and no key in its hands |
 
 ## Deployed on Aevum testnet
 
@@ -103,6 +104,14 @@ One full run on Aevum, 9 December 2026:
 
 After the revoke the agent's next payment was refused by the contract, and the contract held 0 tUSD8.
 
+The same flow through the MCP tool, 10 December 2026, against the live gateway:
+
+| Step | Transaction |
+|---|---|
+| Owner opens the budget | [`0xd1c65711…`](https://explorer-test.qday.info/tx/0xd1c65711318228b3d7a82e5e45865aa4021085dc72a224327c8f66b6e311d2e0) |
+| `buy_price` pays 0.002 tUSD8 and returns a live BTCUSD price | [`0xb53b7518…`](https://explorer-test.qday.info/tx/0xb53b75181b46f753078db6951b50a3641a956b407319829ccfa1ea5fb9b1eda5) |
+| Owner revokes; the next `buy_price` call is refused | [`0xce17169d…`](https://explorer-test.qday.info/tx/0xce17169d97bf2d60e8771e749258f2f4a37f5b6bf580953416a2c7f2c8ec2095) |
+
 ## Try it locally in two minutes
 
 Needs Node 22 or newer. Foundry is installed by `npm install`; nothing global is required.
@@ -119,7 +128,7 @@ npm test
 npm run e2e
 ```
 
-`npm run e2e` starts a local chain, deploys a mock token and the contract, opens a budget, lets the agent buy one price, and then checks that a fake payment header gets a 402, that the agent refuses an overpriced request, and that a revoke refunds the owner and stops the agent.
+`npm run e2e` starts a local chain, deploys a mock token and the contract, opens a budget, lets the agent buy one price as a script and one through the MCP tool, and then checks that a fake payment header gets a 402, that the agent refuses an overpriced request, and that a revoke refunds the owner and stops both the script and the MCP tool.
 
 To click through the page against the local chain:
 
@@ -177,6 +186,18 @@ npm run dev:agent
 
 7. Revoke with `npm run owner:revoke` (or "Revoke and refund" on the page), run the agent again, and watch the contract refuse it. `npm run owner:status` shows the budget at any time.
 
+### Use it from an AI assistant (MCP)
+
+The agent is also packaged as an MCP server with one tool, `buy_price`. An assistant calls the tool, the tool pays the 402 from the budget, and the assistant gets the price and a link to the payment. The assistant never holds a key, and it cannot change the seller, the caps or the expiry, because those are in the contract.
+
+With the `.env` from the steps above and an open budget, add it to Claude Code from the repository folder:
+
+```bash
+claude mcp add agent-budget -- npm run -s mcp
+```
+
+Any other MCP client works the same way: start `npm run -s mcp` in the repository folder as a stdio server. Set `GATEWAY_URL` in `.env` to the gateway to buy from. Then ask the assistant for the Bitcoin price. After a revoke, the tool answers with the contract's refusal instead of data.
+
 ### Settings
 
 | Variable | Used by | Meaning |
@@ -188,8 +209,9 @@ npm run dev:agent
 | `SELLER_ADDRESS` | gateway | Receives payments. |
 | `PRICE_ATOMIC` | gateway | Price per request in atomic units. `2000` is 0.002 tUSD8. |
 | `BLOCKSIZE_API_KEY` | gateway | Optional. Live prices when set, a labelled synthetic sample when not. |
-| `AGENT_PRIVATE_KEY` | agent | The agent's key. Holds gas only. |
-| `OWNER_ADDRESS` | agent | Whose budget the agent spends from. |
+| `GATEWAY_URL` | agent, MCP tool | The gateway to buy from. Defaults to `http://localhost:8402`. |
+| `AGENT_PRIVATE_KEY` | agent, MCP tool | The agent's key. Holds gas only. |
+| `OWNER_ADDRESS` | agent, MCP tool | Whose budget the agent spends from. |
 | `OWNER_PRIVATE_KEY` | owner commands | Optional. Opens and revokes the budget from a terminal instead of a browser wallet. |
 | `AGENT_MAX_PRICE_ATOMIC` | agent | The agent's own price ceiling. |
 
@@ -228,6 +250,7 @@ Pay with `AgentBudget.pay(owner, requestId, amount)`, then repeat the request wi
 | A seller overcharges | The contract rejects anything above the per-request cap, and the agent refuses anything above its own `AGENT_MAX_PRICE_ATOMIC`. |
 | A seller's 402 points at another contract or chain | The agent pays only the contract and chain in its own configuration. |
 | Runaway loop | Spending ends at the deposit and at the expiry. |
+| An assistant is talked into buying again and again, or from someone else | The MCP tool can only do one thing: buy a price from the configured gateway. Every call is a payment the contract caps, and the tool has no input for a seller, an amount or a key. |
 | Replayed or forged payment proof | The gateway accepts only request ids it issued, checks the receipt on-chain, and serves each id once. |
 | Owner approval scope | The page approves exactly the deposit, not an unlimited allowance. |
 
@@ -251,11 +274,11 @@ Contract tests cover each rule, including a fuzz test that the agent can never m
 
 ## What existed before the hackathon
 
-Everything in this repository was written during the build window. The gateway fetches prices from the Blocksize Capital market data API, an existing service used here as an outside data source. Without an API key the gateway serves Blocksize's public sample response, which is clearly marked as synthetic.
+Everything in this repository was written during the build window. The gateway fetches prices from the Blocksize Capital market data API, an existing service used here as an outside data source. Blocksize also sells this data to AI assistants through its own MCP server. That server is not part of this submission and is not connected to the testnet; the MCP tool here is a separate, small one written for this build. Without an API key the gateway serves Blocksize's public sample response, which is clearly marked as synthetic.
 
 ## Technology
 
-Solidity 0.8.28, Foundry (forge, anvil, cast), Node.js, viem, tUSD8 on QDay Aevum.
+Solidity 0.8.28, Foundry (forge, anvil, cast), Node.js, viem, the MCP TypeScript SDK, tUSD8 on QDay Aevum.
 
 ## Licence
 

@@ -54,18 +54,23 @@ OUT=$(node agent/buy.mjs BTCUSD)
 echo "$OUT" | grep -q '"status": "ok"' || fail "agent did not get data: $OUT"
 [ "$(bal $SELLER)" = 2000 ] || fail "seller should hold 2000, has $(bal $SELLER)"
 
+echo "--- 1b. an assistant buys one price through the MCP tool"
+node scripts/mcp-check.mjs || fail "MCP tool did not buy a price"
+[ "$(bal $SELLER)" = 4000 ] || fail "seller should hold 4000 after the MCP purchase, has $(bal $SELLER)"
+
 echo "--- 2. a made-up payment header gets 402, not data"
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-payment-request: 0x$(printf 'ab%.0s' {1..32})" "$GATEWAY_URL/v1/vwap/BTCUSD")
 [ "$CODE" = 402 ] || fail "expected 402 for unknown request id, got $CODE"
 
 echo "--- 3. agent refuses a price above its own limit"
 AGENT_MAX_PRICE_ATOMIC=1000 node agent/buy.mjs BTCUSD >/dev/null 2>&1 && fail "agent paid above its limit"
-[ "$(bal $SELLER)" = 2000 ] || fail "seller balance moved after a refused purchase"
+[ "$(bal $SELLER)" = 4000 ] || fail "seller balance moved after a refused purchase"
 
 echo "--- 4. owner revokes: refund arrives and the agent is stopped"
 node scripts/owner.mjs revoke | grep -q "budget for agent .*: none" || fail "revoke did not clear the budget"
-[ "$(bal $OWNER)" = 998000 ] || fail "owner should have 998000 back, has $(bal $OWNER)"
+[ "$(bal $OWNER)" = 996000 ] || fail "owner should have 996000 back, has $(bal $OWNER)"
 node agent/buy.mjs BTCUSD >/dev/null 2>&1 && fail "agent paid after revoke"
-[ "$(bal $SELLER)" = 2000 ] || fail "seller was paid after revoke"
+node scripts/mcp-check.mjs refused || fail "MCP tool was not refused after revoke"
+[ "$(bal $SELLER)" = 4000 ] || fail "seller was paid after revoke"
 
 echo "E2E OK"
