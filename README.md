@@ -6,6 +6,20 @@ Built for the Aevum Builder Challenge #1.
 
 **Live demo:** [gateway-production-c31e7add.up.railway.app](https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E) opens the demo budget read-only: its state and every payment, read from the contract. The same address serves the 402 gateway, which sells live Blocksize prices. The demo service runs until 25 December 2026.
 
+**The seller is a real one.** The gateway does not sell a mock API. It resells live crypto prices from the Blocksize Capital market data service, an existing commercial data provider, for 0.002 tUSD8 per request. The demo shows a business that already sells data taking per-request payments from an agent, with no account, no API key and no card on the buyer's side.
+
+## For judges
+
+| Criterion | Where to look |
+|---|---|
+| 1. User experience and presentation | The [live page](https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E) shows a budget and its payments without a wallet. With a wallet it opens, tops up and revokes a budget, and reports errors in plain language. |
+| 2. Demo | [Demo video](https://raw.githubusercontent.com/jf-cmyk/aevum-agent-budget/media/agent-budget-demo.mp4) (3 min 43 s, subtitles): open, pay, an overpriced request refused, revoke, refund, and the refused payment afterwards. Every transaction is linked under [Deployed on Aevum testnet](#deployed-on-aevum-testnet). `npm run e2e` replays the flow and its edge cases locally. |
+| 3. Documentation | This README: [sequence diagram](#how-it-works), [addresses](#deployed-on-aevum-testnet), [step-by-step setup](#run-it-on-aevum), [settings](#settings), [API example](#gateway-api), [known limits](#known-limits) and [roadmap](#roadmap). |
+| 4. Innovation | The seller checks the on-chain receipt itself before serving, so buyer and seller need no facilitator and no shared off-chain service. The product sold is live commercial market data. |
+| 5. Technical quality and platform integration | A 97-line contract, source verified on the explorer, with 12 Foundry tests including a fuzz test. The agent key is scoped by the contract to one seller, a per-request cap, a total and an expiry. Smart accounts, the stablecoin paymaster and ERC-8004 identity are on the [roadmap](#roadmap), not in this build. |
+| 6. Real-world utility | An existing data provider selling per request to agents. See [Roadmap](#roadmap) for the path to mainnet. |
+| 7. Safety, trust and controls | [Safety model](#safety-model): fixed seller, per-request cap, total cap, expiry, one-transaction revoke with refund, and an approval for exactly the deposit. |
+
 ## The problem
 
 An agent that pays for API calls needs money. Today that means handing it a funded private key. If the key leaks, or the agent is talked into something by a prompt injection, the whole balance can go anywhere.
