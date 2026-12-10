@@ -1,0 +1,13 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Blocksize market data gateway (Agent Budget demo)",
+  "description": "Sells one live crypto price (VWAP) per request for 0.002 tUSD8 on the QDay Aevum testnet. Payment is taken through the AgentBudget contract and the gateway checks the on-chain receipt before it serves. The prices come from the Blocksize Capital market data service, which also serves AI assistants through its production MCP server at https://mcp.blocksize.info (paid separately, not in tUSD8). Testnet demo for the Aevum Builder Challenge #1, online until 25 December 2026.",
+  "endpoints": [
+    { "name": "web", "endpoint": "https://gateway-production-c31e7add.up.railway.app/" },
+    { "name": "agentWallet", "endpoint": "eip155:44005:0xa3850Ee50433c33ac18F0F4f55A0e869955B0a24" }
+  ],
+  "registrations": [
+    { "agentId": 1884, "agentRegistry": "eip155:44005:0xF45E7f39Caba1d2055f613970575a7e7069636Be" }
+  ],
+  "supportedTrust": []
+}

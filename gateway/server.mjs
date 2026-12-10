@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { createPublicClient, http as rpcTransport, isAddress, parseAbi } from 'viem';
 import { budgetAbi } from '../abi.mjs';
+import { demo, demoRefusal, runDemo } from './demo.mjs';
 
 const env = process.env;
 const cfg = {
@@ -17,6 +18,12 @@ const cfg = {
   tokenDecimals: Number(env.TOKEN_DECIMALS ?? 6),
   seller: env.SELLER_ADDRESS,
   priceAtomic: env.PRICE_ATOMIC ?? '2000', // 0.002 with 6 decimals
+  // ERC-8004 Confirmation of Payee: the seller's identity, so a payer can check who it is about to fund
+  identityRegistry: env.IDENTITY_REGISTRY,
+  sellerAgentId: env.SELLER_AGENT_ID,
+  // public addresses of the wallet-free demo, when it is switched on
+  demoOwner: demo?.owner,
+  demoAgent: demo?.agent,
 };
 for (const key of ['contract', 'token', 'seller']) {
   if (!isAddress(cfg[key] ?? '')) throw new Error(`Set ${key} address in the environment (see .env.example)`);
@@ -45,6 +52,7 @@ function challenge(symbol) {
       contract: cfg.contract,
       token: cfg.token,
       seller: cfg.seller,
+      ...(cfg.sellerAgentId && { identityRegistry: cfg.identityRegistry, sellerAgentId: cfg.sellerAgentId }),
       amount: cfg.priceAtomic,
       requestId,
       expiresInSeconds: CHALLENGE_TTL_MS / 1000,
@@ -87,9 +95,18 @@ const STATIC = {
   '/abi.mjs': ['abi.mjs', 'text/javascript; charset=utf-8'],
 };
 
+const port = Number(env.PORT ?? 8402);
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (req.method === 'POST' && url.pathname === '/demo/run' && demo) {
+      const refusal = demoRefusal();
+      if (refusal) return send(res, 429, { error: 'demo_unavailable', message: refusal });
+      res.on('error', () => {}); // a visitor who leaves mid-run must not stop it before the revoke
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+      await runDemo((line) => res.write(`${line}\n`), `http://127.0.0.1:${port}`);
+      return res.end();
+    }
     if (req.method !== 'GET') return send(res, 405, { error: 'method_not_allowed' });
 
     if (STATIC[url.pathname]) {
@@ -136,5 +153,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const port = Number(env.PORT ?? 8402);
 server.listen(port, () => console.log(`gateway on :${port}, seller ${cfg.seller}, contract ${cfg.contract}`));

@@ -3,9 +3,9 @@
 // request id and the amount, and it refuses an amount above its own limit.
 // Used two ways: as a command (`npm run agent`) and as the one tool of the MCP server in mcp/server.mjs.
 import { fileURLToPath } from 'node:url';
-import { createPublicClient, createWalletClient, http, parseAbi } from 'viem';
+import { createPublicClient, createWalletClient, http, parseAbi, zeroAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { budgetAbi } from '../abi.mjs';
+import { budgetAbi, identityAbi } from '../abi.mjs';
 
 const env = process.env;
 const need = (name) => {
@@ -26,7 +26,7 @@ export async function buyPrice(symbol = 'BTCUSD', log = () => {}) {
 
   const rpcUrl = env.RPC_URL ?? 'https://rpc-test.qday.info';
   const chain = { id: chainId, name: 'chain', nativeCurrency: { name: 'gas', symbol: 'GAS', decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } };
-  const reader = createPublicClient({ chain, transport: http(rpcUrl) });
+  const reader = createPublicClient({ chain, transport: http(rpcUrl), pollingInterval: 1_000 });
   const wallet = createWalletClient({ account, chain, transport: http(rpcUrl) });
   const abi = parseAbi(budgetAbi);
   const url = `${gateway}/v1/vwap/${symbol}`;
@@ -42,6 +42,17 @@ export async function buyPrice(symbol = 'BTCUSD', log = () => {}) {
   if (amount > maxPrice) throw new Error(`Refusing: price ${amount} is above this agent's limit of ${maxPrice}.`);
 
   log(`402 received: ${amount} atomic units for ${symbol}, request ${accepts.requestId}`);
+
+  // Confirmation of Payee (ERC-8004): the seller this budget pays must be the wallet registered for the
+  // identity the agent was told to expect. With no budget open, the contract's own refusal says more.
+  if (env.IDENTITY_REGISTRY && env.SELLER_AGENT_ID) {
+    const [paysOnly] = await reader.readContract({ address: contract, abi, functionName: 'sessions', args: [owner, account.address] });
+    const registered = await reader.readContract({ address: env.IDENTITY_REGISTRY, abi: parseAbi(identityAbi), functionName: 'getAgentWallet', args: [BigInt(env.SELLER_AGENT_ID)] });
+    if (paysOnly !== zeroAddress) {
+      if (registered.toLowerCase() !== paysOnly.toLowerCase()) throw new Error(`Refusing: this budget pays ${paysOnly}, which is not the wallet registered for ERC-8004 agent ${env.SELLER_AGENT_ID}.`);
+      log(`payee confirmed: ${paysOnly} is the registered wallet of ERC-8004 agent ${env.SELLER_AGENT_ID}`);
+    }
+  }
   let hash;
   try {
     hash = await wallet.writeContract({ address: contract, abi, functionName: 'pay', args: [owner, accepts.requestId, amount], type: 'legacy' }); // Aevum scripts use type-0 transactions

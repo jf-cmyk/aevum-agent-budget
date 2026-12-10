@@ -33,12 +33,21 @@
   a { color: var(--accent); }
   code { font-size: .85em; }
   small { color: var(--muted); }
+  #demo-out { white-space: pre-wrap; font: .85rem/1.5 ui-monospace, monospace; margin: 12px 0 0; overflow-wrap: anywhere; }
+  #demo-out b { font: 600 .95rem/1.6 system-ui, sans-serif; }
 </style>
 </head>
 <body>
 <main>
   <h1>Agent Budget</h1>
   <p class="lead">Give an AI agent a capped, expiring allowance of <span class="sym">tUSD8</span> to buy data per request. The agent never holds your money, can pay only one seller, and you can take the rest back at any time.</p>
+
+  <section id="demo" aria-labelledby="h-demo" hidden>
+    <h2 id="h-demo">Try it now, no wallet needed</h2>
+    <p>One click runs the whole flow on the Aevum testnet with a demo owner and a demo agent: open a budget, buy a live Bitcoin price, two attempts the limits stop, revoke, and a refused payment afterwards. It takes about half a minute and every step links to its transaction.</p>
+    <button id="demo-run">Run the live demo</button>
+    <div id="demo-out" role="log" aria-live="polite"></div>
+  </section>
 
   <section aria-labelledby="h-who">
     <h2 id="h-who">1. Who</h2>
@@ -70,6 +79,7 @@
     </div>
     <button id="open" disabled>Approve and open budget</button>
     <br><small>Two wallet prompts: one lets the contract take exactly the deposit, one opens the budget. The agent can pay only <code id="seller-short"></code>.</small>
+    <p id="payee" hidden></p>
   </section>
 
   <div id="status" role="status" aria-live="polite"></div>
@@ -83,7 +93,7 @@
 
 <script type="module">
 import { createPublicClient, createWalletClient, custom, http, parseAbi, parseEventLogs, parseUnits, formatUnits, isAddress, BaseError, ContractFunctionRevertedError } from 'https://esm.sh/viem@2.21.0';
-import { budgetAbi, erc20Abi } from '/abi.mjs';
+import { budgetAbi, erc20Abi, identityAbi } from '/abi.mjs';
 
 const $ = (id) => document.getElementById(id);
 const cfg = await (await fetch('/config')).json();
@@ -112,6 +122,26 @@ const linked = new URLSearchParams(location.search); // ?owner=0x…&agent=0x…
 $('agent').value = linked.get('agent') ?? localStorage.getItem('agent') ?? '';
 $('owner').value = linked.get('owner') ?? localStorage.getItem('owner') ?? '';
 
+// Confirmation of Payee (ERC-8004): show who the seller is registered as, and stop if the wallet differs.
+let payeeOk = true;
+if (cfg.identityRegistry && cfg.sellerAgentId) {
+  try {
+    const id = BigInt(cfg.sellerAgentId), registry = { address: cfg.identityRegistry, abi: parseAbi(identityAbi) };
+    const [registered, uri] = await Promise.all([
+      reader.readContract({ ...registry, functionName: 'getAgentWallet', args: [id] }),
+      reader.readContract({ ...registry, functionName: 'tokenURI', args: [id] }),
+    ]);
+    payeeOk = registered.toLowerCase() === cfg.seller.toLowerCase();
+    let name = '';
+    try { name = (await (await fetch(uri)).json()).name ?? ''; } catch { /* the registration file is optional */ }
+    $('payee').className = payeeOk ? 'ok' : 'bad';
+    $('payee').innerHTML = payeeOk
+      ? `Payee confirmed: this seller is registered as ERC-8004 agent #${esc(cfg.sellerAgentId)}${name ? `, <b>${esc(name)}</b>` : ''}.`
+      : `Do not fund this: the seller address is not the wallet registered for ERC-8004 agent #${esc(cfg.sellerAgentId)}.`;
+    $('payee').hidden = false;
+  } catch { /* registry unreachable: the page works as before, without the confirmation */ }
+}
+
 const REASONS = {
   Expired: 'This budget has expired or does not exist.',
   OverCap: 'That is more than the per-request limit.',
@@ -138,7 +168,7 @@ const agent = () => $('agent').value.trim();
 const ready = () => isAddress(owner()) && isAddress(agent());
 
 async function refresh() {
-  $('open').disabled = busy || !(wallet && ready());
+  $('open').disabled = busy || !payeeOk || !(wallet && ready());
   if (!ready()) return;
   localStorage.setItem('agent', agent());
   localStorage.setItem('owner', owner());
@@ -251,6 +281,39 @@ async function revoke() {
   }
   busy = false;
   await refresh();
+}
+
+async function runDemo() {
+  const out = $('demo-out'), button = $('demo-run');
+  button.disabled = true;
+  out.textContent = 'Starting…';
+  $('owner').value = cfg.demoOwner;
+  $('agent').value = cfg.demoAgent;
+  try {
+    const res = await fetch('/demo/run', { method: 'POST' });
+    if (!res.ok) throw new Error((await res.json()).message ?? `The demo answered ${res.status}.`);
+    // the server's text is escaped first; only explorer links and step titles get markup
+    const render = (text) => esc(text)
+      .replace(/https?:\/\/[^\s]+\/tx\/(0x[0-9a-f]{64})/g, (url, hash) => `<a href="${url}" target="_blank" rel="noopener">${short(hash)}</a>`)
+      .replace(/^(\d\. .*|Done\..*)$/gm, '<b>$1</b>');
+    let text = '';
+    const reader$ = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) {
+      const { value, done } = await reader$.read();
+      if (done) break;
+      text += value;
+      out.innerHTML = render(text.trim());
+      refresh();
+    }
+  } catch (err) {
+    out.textContent = err.message;
+  }
+  button.disabled = false;
+  refresh();
+}
+if (cfg.demoOwner) {
+  $('demo').hidden = false;
+  $('demo-run').addEventListener('click', runDemo);
 }
 
 $('connect').addEventListener('click', connect);

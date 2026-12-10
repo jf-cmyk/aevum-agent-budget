@@ -22,3 +22,11 @@ export const erc20Abi = [
   'function allowance(address owner, address spender) view returns (uint256)',
   'function approve(address spender, uint256 amount) returns (bool)',
 ];
+
+// ERC-8004 identity registry, the part used for Confirmation of Payee.
+export const identityAbi = [
+  'function getAgentWallet(uint256 agentId) view returns (address)',
+  'function tokenURI(uint256 agentId) view returns (string)',
+  'function register(string agentURI) returns (uint256)',
+  'event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)',
+];

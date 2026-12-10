@@ -21,7 +21,7 @@ const owner = privateKeyToAccount(need('OWNER_PRIVATE_KEY'));
 const agent = privateKeyToAccount(need('AGENT_PRIVATE_KEY')).address;
 
 const chain = { id: Number(env.CHAIN_ID ?? 44005), name: 'chain', nativeCurrency: { name: 'gas', symbol: 'GAS', decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } };
-const reader = createPublicClient({ chain, transport: http(rpcUrl) });
+const reader = createPublicClient({ chain, transport: http(rpcUrl), pollingInterval: 1_000 });
 const wallet = createWalletClient({ account: owner, chain, transport: http(rpcUrl) });
 const abi = parseAbi(budgetAbi);
 const tokenAbi = parseAbi(erc20Abi);
