@@ -4,7 +4,7 @@
 
 Built for the Aevum Builder Challenge #1.
 
-**Live demo:** [gateway-production-c31e7add.up.railway.app](https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E) opens the demo budget read-only: its state and every payment, read from the contract. The same address serves the 402 gateway, which sells live Blocksize prices. The demo service runs until 15 December 2026.
+**Live demo:** [gateway-production-c31e7add.up.railway.app](https://gateway-production-c31e7add.up.railway.app/?owner=0x17dA99D5ca1cDD1cA34C9Bf90D1FD8bE8D17DF15&agent=0xDF5B1AEF5638802AC6862DFbe6b6033F5a16385E) opens the demo budget read-only: its state and every payment, read from the contract. The same address serves the 402 gateway, which sells live Blocksize prices. The demo service runs until 25 December 2026.
 
 ## The problem
 
